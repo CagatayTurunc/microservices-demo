@@ -4,7 +4,7 @@
 images:
   repository: 471112841735.dkr.ecr.eu-west-1.amazonaws.com/case-lab-cagatay
   # CI'ın gönderdiği image'ların tag'i: tam commit SHA'sı
-  tag: "880f0c7beffb4c048e8f31318a00fd8799273981"
+  tag: "9ee7f15a1a8bf7f91647df959bc86b7994b72075"
 
 frontend:
   # true olursa chart, kloia:lab=case tag'i olmayan bir load balancer açar.
