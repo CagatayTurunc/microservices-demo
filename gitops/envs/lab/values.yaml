@@ -11,3 +11,12 @@ frontend:
   # Tag'siz load balancer silinemez. Siteye port-forward ile girilecek.
   externalService: false
   platform: aws
+  # CPU yükselince frontend pod sayısını artırır (metrics-server gerekli)
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 5
+    # Yüzde, pod'un istediği CPU'ya göre: 100m'nin %70'i = 70m
+    targetCPUUtilizationPercentage: 70
+    # Yük bitince küçülmeden önce beklenen süre. Varsayılan 300, demo için kısa
+    scaleDownStabilizationSeconds: 60
