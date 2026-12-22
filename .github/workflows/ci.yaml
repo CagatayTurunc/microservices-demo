@@ -9,8 +9,12 @@ on:
   workflow_dispatch:
 
 permissions:
-  id-token: write
   contents: read
+
+# Çalışmalar sırayla işlesin: eski bir commit'in tag'i yenisinin üzerine yazılmasın
+concurrency:
+  group: ci-main
+  cancel-in-progress: false
 
 env:
   AWS_REGION: eu-west-1
@@ -20,6 +24,9 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write # AWS'ye OIDC ile giriş
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -70,3 +77,33 @@ jobs:
           tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_PREFIX }}/${{ matrix.service }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,scope=${{ matrix.service }}
+
+  # 11 image'ın hepsi hazırsa yeni tag'i GitOps dosyasına yazar, ArgoCD gerisini yapar.
+  # GITHUB_TOKEN ile yapılan push yeni bir workflow başlatmaz, döngü oluşmaz.
+  update-tag:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VALUES_FILE: gitops/envs/lab/values.yaml
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Tag'i yaz ve push'la
+        run: |
+          sed -i -E "s|^(  tag: ).*|\\1\"${GITHUB_SHA}\"|" "$VALUES_FILE"
+          grep -qF "tag: \"${GITHUB_SHA}\"" "$VALUES_FILE"
+
+          if git diff --quiet; then
+            echo "Tag zaten güncel"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "gitops: image tag ${GITHUB_SHA::7}"
+          git pull --rebase origin main
+          git push origin HEAD:main

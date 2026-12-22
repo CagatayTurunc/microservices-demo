@@ -1,0 +1,47 @@
+# ArgoCD'nin kendi Helm values dosyası (chart: argo/argo-cd 10.20.12, ArgoCD v3.6.6)
+# Kurulum komutu gitops/README.md içinde. Buraya secret yazılmaz: repo public.
+
+# Tek kullanıcılı lab: SSO, bildirim ve ApplicationSet kullanılmıyor, pod açmasınlar
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 0
+
+# LoadBalancer yok: arayüze kubectl port-forward ile girilecek
+server:
+  service:
+    type: ClusterIP
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+# Git ile cluster'ı karşılaştıran ve farkı uygulayan bileşen
+controller:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 384Mi
+    limits:
+      memory: 1Gi
+
+# Repoyu çekip "helm template" çalıştıran bileşen
+repoServer:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+redis:
+  resources:
+    requests:
+      cpu: 25m
+      memory: 32Mi
+    limits:
+      memory: 128Mi

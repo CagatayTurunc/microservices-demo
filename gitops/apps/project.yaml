@@ -1,0 +1,17 @@
+# AppProject: bu projedeki uygulamalar nereden okuyup nereye yazabilir?
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: case-lab
+  namespace: argocd
+spec:
+  description: Kloia case lab uygulamaları
+  sourceRepos:
+    - https://github.com/CagatayTurunc/microservices-demo.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: online-boutique
+  # Cluster genelinde sadece Namespace oluşturabilir (ClusterRole gibi kaynaklar yasak)
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace

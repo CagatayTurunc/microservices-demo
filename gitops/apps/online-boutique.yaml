@@ -1,0 +1,35 @@
+# Application: "şu repodaki şu chart'ı, şu values ile, şu namespace'e kur ve öyle tut"
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: online-boutique
+  namespace: argocd
+  # Application silinirse oluşturduğu Kubernetes kaynakları da silinsin
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: case-lab
+  source:
+    repoURL: https://github.com/CagatayTurunc/microservices-demo.git
+    targetRevision: main
+    path: helm-chart
+    helm:
+      releaseName: online-boutique
+      valueFiles:
+        # "/" ile başlayan yol repo kökünden okunur
+        - /gitops/envs/lab/values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: online-boutique
+  syncPolicy:
+    automated:
+      prune: true     # Git'ten silinen kaynak cluster'dan da silinir
+      selfHeal: true  # kubectl ile yapılan elle değişiklik geri alınır
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
