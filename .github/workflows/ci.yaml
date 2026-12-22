@@ -1,0 +1,72 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - ".github/workflows/ci.yaml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: eu-west-1
+  ECR_PREFIX: case-lab-cagatay
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { service: adservice, context: src/adservice }
+          - { service: cartservice, context: src/cartservice/src }
+          - { service: checkoutservice, context: src/checkoutservice }
+          - { service: currencyservice, context: src/currencyservice }
+          - { service: emailservice, context: src/emailservice }
+          - { service: frontend, context: src/frontend }
+          - { service: loadgenerator, context: src/loadgenerator }
+          - { service: paymentservice, context: src/paymentservice }
+          - { service: productcatalogservice, context: src/productcatalogservice }
+          - { service: recommendationservice, context: src/recommendationservice }
+          - { service: shippingservice, context: src/shippingservice }
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # Depolar IMMUTABLE: aynı commit yeniden çalışırsa var olan image atlanır
+      - id: check
+        run: |
+          if aws ecr describe-images \
+              --repository-name "$ECR_PREFIX/${{ matrix.service }}" \
+              --image-ids imageTag="$GITHUB_SHA" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.check.outputs.exists == 'false'
+        uses: docker/setup-buildx-action@v4
+
+      - if: steps.check.outputs.exists == 'false'
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_PREFIX }}/${{ matrix.service }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }}
