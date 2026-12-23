@@ -1,0 +1,55 @@
+{{- /* Case lab eklentisi: frontend'in mesajını Vault'tan alır. frontend.vault.enabled ile açılır. */}}
+{{- $v := .Values.frontend.vault | default dict }}
+{{- if and .Values.frontend.create $v.enabled }}
+{{- $name := printf "%s-vault" .Values.frontend.name }}
+# Vault'a bu kimlikle girilir; Vault'taki rol sadece bu ServiceAccount'u kabul eder
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultConnection
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  address: {{ $v.address }}
+  skipTLSVerify: false
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  vaultConnectionRef: {{ $name }}
+  method: kubernetes
+  mount: kubernetes
+  kubernetes:
+    role: {{ $v.role }}
+    serviceAccount: {{ $name }}
+    audiences:
+      - vault
+---
+# Vault'taki değeri aynı adlı Kubernetes Secret'ına kopyalar
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  vaultAuthRef: {{ $name }}
+  mount: {{ $v.mount }}
+  type: kv-v2
+  path: {{ $v.path }}
+  refreshAfter: {{ $v.refreshAfter }}
+  destination:
+    name: {{ $name }}
+    create: true
+  # Değer değişince frontend rolling update ile yenilenir
+  rolloutRestartTargets:
+    - kind: Deployment
+      name: {{ .Values.frontend.name }}
+{{- end }}

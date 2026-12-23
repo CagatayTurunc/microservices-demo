@@ -124,6 +124,14 @@ spec:
           - name: ENABLE_PROFILER
             value: "1"
           {{- end }}
+          {{- if dig "vault" "enabled" false .Values.frontend }}
+          # Değer Vault'tan gelir (templates/frontend-vault.yaml). Secret yoksa yeni pod başlamaz.
+          - name: FRONTEND_MESSAGE
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Values.frontend.name }}-vault
+                key: message
+          {{- end }}
           - name: CYMBAL_BRANDING
             value: {{ .Values.frontend.cymbalBranding | quote }}
           - name: ENABLE_ASSISTANT

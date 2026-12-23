@@ -21,3 +21,14 @@ frontend:
     targetCPUUtilizationPercentage: 70
     # Yük bitince küçülmeden önce beklenen süre. Varsayılan 300, demo için kısa
     scaleDownStabilizationSeconds: 60
+
+  # Site üstündeki mesajı Vault'tan okur. Vault kurulup ayarlandıktan sonra true yapılır
+  # (gitops/vault/setup.sh), yoksa yeni pod Secret'ı bulamaz ve başlamaz.
+  vault:
+    enabled: false
+    address: http://vault.vault.svc:8200
+    role: online-boutique
+    mount: secret
+    path: online-boutique/frontend
+    # Vault'taki değişikliğin en geç ne kadar sürede fark edileceği
+    refreshAfter: 30s

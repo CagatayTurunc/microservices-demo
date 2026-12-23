@@ -7,6 +7,9 @@
 | `apps/online-boutique.yaml` | Application: hangi chart, hangi values, nereye |
 | `apps/platform-project.yaml` | Cluster araçları için ayrı AppProject |
 | `apps/metrics-server.yaml` | CPU/bellek ölçümü, HPA bunu okur |
+| `apps/vault.yaml` | Vault sunucusu (veri DynamoDB'de, kilit anahtarı KMS'te) |
+| `apps/vault-secrets-operator.yaml` | Vault'taki değeri Kubernetes Secret'ına kopyalar |
+| `vault/setup.sh` | Vault'un ilk ayarları: giriş, izin, ilk değer |
 | `envs/lab/values.yaml` | Uygulamanın lab ayarları: ECR adresi, image tag'i, HPA |
 
 Komutlar repo kökünde çalıştırılır. Node'lar `Ready` olmalı.
@@ -54,12 +57,26 @@ kubectl run load -n online-boutique --rm -it --restart=Never --image=busybox:1.3
   sh -c 'for i in 1 2 3 4 5 6 7 8; do (while true; do wget -q -O /dev/null http://frontend; done) & done; wait'
 ```
 
+## Vault
+
+Önce AWS tarafı: `case-lab-infra/live/lab/eu-west-1/vault` içinde `terragrunt apply`. Sonra:
+
+```
+kubectl apply -f gitops/apps/platform-project.yaml -f gitops/apps/vault.yaml -f gitops/apps/vault-secrets-operator.yaml
+kubectl exec -it -n vault vault-0 -- vault operator init -recovery-shares=1 -recovery-threshold=1
+bash gitops/vault/setup.sh
+```
+
+`init` bir kez çalıştırılır. Çıktısındaki recovery key ve root token parola yöneticisine kaydedilir, repoya yazılmaz.
+Ardından `envs/lab/values.yaml` içinde `frontend.vault.enabled: true` yapılıp push'lanır.
+
 ## Kaldırma
 
 Önce uygulama, sonra ArgoCD. Tersi yapılırsa finalizer'ı işleyecek kimse kalmaz ve Application silinirken takılır.
 
 ```
 kubectl delete -f gitops/apps/online-boutique.yaml
+kubectl delete -f gitops/apps/vault-secrets-operator.yaml -f gitops/apps/vault.yaml
 kubectl delete -f gitops/apps/metrics-server.yaml
 helm uninstall argocd -n argocd
 ```

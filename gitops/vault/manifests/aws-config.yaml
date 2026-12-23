@@ -1,0 +1,13 @@
+# Vault'un KMS modülü IRSA'nın verdiği ortam değişkenlerini okumuyor (Vault 2.2.2 ile denendi).
+# Rolü bu yüzden AWS ayar dosyasıyla veriyoruz. İçinde secret yok: token'ı EKS pod'a kendisi koyar.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vault-aws-config
+data:
+  config: |
+    [default]
+    region = eu-west-1
+    role_arn = arn:aws:iam::471112841735:role/case-lab-vault
+    web_identity_token_file = /var/run/secrets/eks.amazonaws.com/serviceaccount/token
+    role_session_name = vault

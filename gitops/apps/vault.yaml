@@ -1,0 +1,78 @@
+# Vault sunucusu. Şifreli verisi DynamoDB'de, kilit açma anahtarı KMS'te (case-lab-infra/modules/vault).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: vault
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  sources:
+    - repoURL: https://helm.releases.hashicorp.com
+      chart: vault
+      targetRevision: 0.35.0
+      helm:
+        releaseName: vault
+        valuesObject:
+          # Secret'ları pod'a Vault Secrets Operator veriyor, injector gerekmiyor
+          injector:
+            enabled: false
+          server:
+            serviceAccount:
+              annotations:
+                eks.amazonaws.com/role-arn: arn:aws:iam::471112841735:role/case-lab-vault
+            extraEnvironmentVars:
+              AWS_CONFIG_FILE: /vault/userconfig/vault-aws-config/config
+            extraVolumes:
+              - type: configMap
+                name: vault-aws-config
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+            dataStorage:
+              enabled: false
+            standalone:
+              enabled: true
+              # tls_disable: trafik cluster içinde kalıyor, lab için kabul edildi. Prod'da TLS şart.
+              config: |
+                ui = true
+                disable_mlock = true
+
+                listener "tcp" {
+                  tls_disable     = 1
+                  address         = "[::]:8200"
+                  cluster_address = "[::]:8201"
+                }
+
+                storage "dynamodb" {
+                  region       = "eu-west-1"
+                  table        = "case-lab-cagatay-vault"
+                  billing_mode = "PAY_PER_REQUEST"
+                }
+
+                seal "awskms" {
+                  region     = "eu-west-1"
+                  kms_key_id = "alias/case-lab-cagatay-vault"
+                }
+    - repoURL: https://github.com/CagatayTurunc/microservices-demo.git
+      targetRevision: main
+      path: gitops/vault/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: vault
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
