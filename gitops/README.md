@@ -10,6 +10,7 @@
 | `apps/vault.yaml` | Vault sunucusu (veri DynamoDB'de, kilit anahtarı KMS'te) |
 | `apps/vault-secrets-operator.yaml` | Vault'taki değeri Kubernetes Secret'ına kopyalar |
 | `vault/setup.sh` | Vault'un ilk ayarları: giriş, izin, ilk değer |
+| `rancher/values.yaml` | Rancher'ın kurulum ayarları (Helm ile kurulur) |
 | `envs/lab/values.yaml` | Uygulamanın lab ayarları: ECR adresi, image tag'i, HPA |
 
 Komutlar repo kökünde çalıştırılır. Node'lar `Ready` olmalı.
@@ -69,6 +70,19 @@ bash gitops/vault/setup.sh
 
 `init` bir kez çalıştırılır. Çıktısındaki recovery key ve root token parola yöneticisine kaydedilir, repoya yazılmaz.
 Ardından `envs/lab/values.yaml` içinde `frontend.vault.enabled: true` yapılıp push'lanır.
+
+## Rancher
+
+Önce `case-lab-infra` tarafında node security group'unda 6666 portu açık olmalı (`modules/eks`). Sonra:
+
+```
+helm upgrade --install rancher rancher \
+  --repo https://releases.rancher.com/server-charts/stable --version 2.16.0 \
+  --namespace cattle-system --create-namespace \
+  -f gitops/rancher/values.yaml
+kubectl rollout status deploy/rancher -n cattle-system --timeout=10m
+kubectl port-forward svc/rancher -n cattle-system 8443:443       # https://localhost:8443
+```
 
 ## Kaldırma
 

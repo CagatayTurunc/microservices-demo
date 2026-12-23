@@ -1,0 +1,32 @@
+# Rancher'ın Helm values dosyası (chart: rancher-stable/rancher 2.16.0)
+# Kurulum komutu gitops/README.md içinde. Buraya parola yazılmaz: repo public.
+
+# Arayüze port-forward ile girilir: https://localhost:8443
+hostname: localhost
+
+# Ingress ve load balancer yok. Service, varsayılan ClusterIP olarak kalır.
+networkExposure:
+  type: none
+
+# "external": chart cert-manager kaynağı oluşturmaz. Rancher 443'te kendi ürettiği sertifikayı kullanır.
+tls: external
+
+# Lab: tek kopya. Prod'da 3.
+replicas: 1
+
+# turtles: yeni cluster kurmak için gerekir, burada kurulmuyor.
+# continuous-delivery: Fleet'in GitOps kısmı. GitOps'u ArgoCD yapıyor.
+features: "turtles=false,continuous-delivery=false"
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 1Gi
+  limits:
+    memory: 3Gi
+
+# İlk açılış küçük node'da 2 dakikayı geçebilir, 10 dakikaya kadar beklenir
+startupProbe:
+  timeoutSeconds: 5
+  periodSeconds: 10
+  failureThreshold: 60
