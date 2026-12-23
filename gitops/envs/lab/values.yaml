@@ -25,7 +25,7 @@ frontend:
   # Site üstündeki mesajı Vault'tan okur. Vault kurulup ayarlandıktan sonra true yapılır
   # (gitops/vault/setup.sh), yoksa yeni pod Secret'ı bulamaz ve başlamaz.
   vault:
-    enabled: false
+    enabled: true
     address: http://vault.vault.svc:8200
     role: online-boutique
     mount: secret
