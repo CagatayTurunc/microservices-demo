@@ -1,0 +1,87 @@
+# AWS Load Balancer Controller (LBC): Service'e bakıp AWS'de load balancer açar, Service silinince onu da siler.
+# AWS yetkisi: case-lab-infra/modules/lb-controller.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aws-load-balancer-controller
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: https://aws.github.io/eks-charts
+    chart: aws-load-balancer-controller
+    targetRevision: 3.8.0
+    helm:
+      releaseName: aws-load-balancer-controller
+      valuesObject:
+        fullnameOverride: aws-load-balancer-controller
+        clusterName: case-lab-cagatay-eks
+        # Pod'lar node'un metadata servisine ulaşamayabilir, bu yüzden ikisi de elle veriliyor
+        region: eu-west-1
+        vpcId: vpc-09d8c2cfb055f8bec
+        replicaCount: 1
+        serviceAccount:
+          name: aws-load-balancer-controller
+          annotations:
+            eks.amazonaws.com/role-arn: arn:aws:iam::471112841735:role/case-lab-lb-controller
+        # Açılan her AWS kaynağı bu tag'lerle doğar. kloia:lab=case yoksa kaynak silinemez.
+        defaultTags:
+          kloia:lab: case
+          Owner: cagatay.turunc
+          Project: case-lab
+          ManagedBy: aws-load-balancer-controller
+        controllerConfig:
+          featureGates:
+            # Service ClusterIP yapılınca load balancer silinsin. Varsayılanı false: o zaman açık kalır.
+            ServiceTypeLoadBalancerOnly: true
+            ALBGatewayAPI: false
+            NLBGatewayAPI: false
+        # Sadece Traefik'in NLB'si için kullanılıyor; ALB özellikleri kapalı
+        createIngressClassResource: false
+        ingressClassParams:
+          create: false
+        enableShield: false
+        enableWaf: false
+        enableWafv2: false
+        # Bu iki webhook açıkken controller durursa cluster'da Service ve Ingress oluşturulamaz
+        enableServiceMutatorWebhook: false
+        webhookConfig:
+          disableIngressValidation: true
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 256Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  # Chart, webhook sertifikasını her render'da yeniden üretiyor. İlk üretilen kalsın, sürekli fark çıkmasın.
+  ignoreDifferences:
+    - kind: Secret
+      name: aws-load-balancer-tls
+      jsonPointers:
+        - /data
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+      jqPathExpressions:
+        - .webhooks[]?.clientConfig.caBundle
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+      jqPathExpressions:
+        - .webhooks[]?.clientConfig.caBundle
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

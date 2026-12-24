@@ -1,0 +1,55 @@
+# Traefik (chart 43.3.1). Bütün dış trafik tek load balancer'dan buraya girer.
+
+service:
+  spec:
+    # Dışarı açma düğmesi: LoadBalancer = açık (saatlik ücretli), ClusterIP = kapalı.
+    # ClusterIP commit'lenince controller load balancer'ı siler. Node'lar kapatılmadan ÖNCE yapılır.
+    type: ClusterIP
+  annotations:
+    # "external": bu Service'e Kubernetes'in yerleşik controller'ı değil, AWS Load Balancer Controller baksın
+    service.beta.kubernetes.io/aws-load-balancer-type: external
+    # Trafik doğrudan Traefik pod'una gider, node portu üzerinden dolaşmaz
+    service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
+    service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+    # IAM yetkisi bu ada bağlı (case-lab-infra/live/lab/eu-west-1/lb-controller)
+    service.beta.kubernetes.io/aws-load-balancer-name: case-lab-cagatay
+    # Tek Traefik pod'u var; her AZ'deki giriş ona ulaşabilsin
+    service.beta.kubernetes.io/aws-load-balancer-attributes: load_balancing.cross_zone.enabled=true
+    # Sadece bu listedeki IP'ler girebilir. ID, lb-controller apply edilince çıkar.
+    service.beta.kubernetes.io/aws-load-balancer-security-group-prefix-lists: pl-0896c5979dcc60ee3
+
+# Domain yok, dolayısıyla sertifika da yok: sadece HTTP
+ports:
+  websecure:
+    enabled: false
+
+# İnternete bakan pod bütün cluster'ın Secret'larını okuyamasın: ClusterRole yerine,
+# sadece aşağıdaki namespace'lerde geçerli Role kurulur.
+rbac:
+  namespaced: true
+
+# IngressClass cluster geneli bir kaynak, bu yetkiyle okunamaz. Ingress'ler annotation ile seçilir.
+ingressClass:
+  enabled: false
+
+providers:
+  kubernetesCRD:
+    enabled: false
+  kubernetesIngress:
+    enabled: true
+    # traefik: kendi Service'inin adresini okur. online-boutique: dışarı açılan uygulama.
+    # Yeni bir uygulama dışarı açılacaksa namespace'i buraya eklenir.
+    namespaces:
+      - traefik
+      - online-boutique
+
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

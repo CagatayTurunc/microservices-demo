@@ -15,8 +15,12 @@ opentelemetryCollector:
 
 frontend:
   # true olursa chart, kloia:lab=case tag'i olmayan bir load balancer açar.
-  # Tag'siz load balancer silinemez. Siteye port-forward ile girilecek.
+  # Tag'siz load balancer silinemez. Dış trafik bunun yerine Traefik'ten geçer.
   externalService: false
+  # Traefik'e "gelen isteği frontend'e yolla" kuralı. Dışarı açıp kapatma: gitops/traefik/values.yaml
+  ingress:
+    enabled: true
+    className: traefik
   platform: aws
   cymbalBranding: true
   # CPU yükselince frontend pod sayısını artırır (metrics-server gerekli)

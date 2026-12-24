@@ -1,0 +1,39 @@
+# Traefik: dışarıdan gelen isteği Ingress kurallarına bakıp doğru Service'e yollar.
+# Load balancer'ı aws-load-balancer-controller açar. Ayarlar: gitops/traefik/values.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: traefik
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  sources:
+    - repoURL: https://traefik.github.io/charts
+      chart: traefik
+      targetRevision: 43.3.1
+      helm:
+        releaseName: traefik
+        # Sadece standart Ingress kullanılıyor, Traefik'in kendi CRD'leri gerekmiyor
+        skipCrds: true
+        valueFiles:
+          - $repo/gitops/traefik/values.yaml
+    - repoURL: https://github.com/CagatayTurunc/microservices-demo.git
+      targetRevision: main
+      ref: repo
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: traefik
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

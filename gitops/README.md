@@ -14,6 +14,8 @@
 | `apps/kube-prometheus-stack.yaml`, `monitoring/` | Metrikler: Prometheus, Grafana, Alertmanager |
 | `apps/eck-operator.yaml`, `apps/logging.yaml`, `logging/` | Loglar: Elasticsearch, Kibana, Fluent Bit |
 | `apps/tracing.yaml`, `tracing/` | İzler: OpenTelemetry Collector, Jaeger |
+| `apps/aws-load-balancer-controller.yaml` | Service'e göre AWS'de load balancer açar ve siler |
+| `apps/traefik.yaml`, `traefik/` | Dış trafiğin giriş kapısı, tek load balancer |
 | `vault/setup.sh` | Vault'un ilk ayarları: giriş, izin, ilk değer |
 | `rancher/values.yaml` | Rancher'ın kurulum ayarları (Helm ile kurulur) |
 | `envs/lab/values.yaml` | Uygulamanın lab ayarları: ECR adresi, image tag'i, HPA |
@@ -140,7 +142,25 @@ kubectl rollout status deploy/rancher -n cattle-system --timeout=10m
 kubectl port-forward svc/rancher -n cattle-system 8443:443       # https://localhost:8443
 ```
 
+## Dışarı açma (Traefik ve load balancer)
+
+Önce AWS tarafı: `case-lab-infra/live/lab/eu-west-1/lb-controller` içinde `terragrunt apply`. Çıkan `prefix_list_id`,
+`traefik/values.yaml` içindeki `prefix-lists` satırına yazılır.
+
+Açmak ve kapatmak için `traefik/values.yaml` içindeki `type` değiştirilip commit'lenir: `LoadBalancer` ya da `ClusterIP`.
+Load balancer node'larda değil AWS'de durur, node'lar kapansa da ücreti işler. Onu silen controller ise node'da çalışır.
+Bu yüzden önce load balancer kapatılır, sonra Autoscaler, en son node'lar.
+
+```
+kubectl get svc traefik -n traefik
+aws elbv2 describe-load-balancers --names case-lab-cagatay --region eu-west-1
+```
+
+Kapandıysa ikinci komut `LoadBalancerNotFound` der.
+
 ## Kaldırma
+
+Load balancer açıksa önce `ClusterIP` commit'lenir ve silindiği görülür. Controller, Traefik'ten sonra silinir.
 
 Önce uygulama, sonra ArgoCD. Tersi yapılırsa finalizer'ı işleyecek kimse kalmaz ve Application silinirken takılır.
 En önce `root` silinir, yoksa silinen uygulamaları geri oluşturur. Operator'lar, yönettikleri kaynaklardan sonra silinir.
@@ -148,6 +168,8 @@ En önce `root` silinir, yoksa silinen uygulamaları geri oluşturur. Operator'l
 ```
 kubectl delete application root -n argocd
 kubectl delete -f gitops/apps/online-boutique.yaml
+kubectl delete -f gitops/apps/traefik.yaml
+kubectl delete -f gitops/apps/aws-load-balancer-controller.yaml
 kubectl delete -f gitops/apps/tracing.yaml -f gitops/apps/logging.yaml -f gitops/apps/kube-prometheus-stack.yaml
 kubectl delete -f gitops/apps/eck-operator.yaml
 kubectl delete -f gitops/apps/cluster-autoscaler.yaml

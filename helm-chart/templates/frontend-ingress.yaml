@@ -1,0 +1,25 @@
+{{- /* Case lab eklentisi: frontend için Ingress. Values'ta frontend.ingress.enabled ile açılır. */}}
+{{- $ingress := .Values.frontend.ingress | default dict }}
+{{- if and .Values.frontend.create $ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Values.frontend.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: {{ .Values.frontend.name }}
+  annotations:
+    # spec.ingressClassName yerine: Traefik'in IngressClass okuma yetkisi yok (gitops/traefik/values.yaml)
+    kubernetes.io/ingress.class: {{ $ingress.className }}
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.frontend.name }}
+                port:
+                  name: http
+{{- end }}
