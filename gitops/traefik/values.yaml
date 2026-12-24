@@ -4,7 +4,7 @@ service:
   spec:
     # Dışarı açma düğmesi: LoadBalancer = açık (saatlik ücretli), ClusterIP = kapalı.
     # ClusterIP commit'lenince controller load balancer'ı siler. Node'lar kapatılmadan ÖNCE yapılır.
-    type: ClusterIP
+    type: LoadBalancer
   annotations:
     # "external": bu Service'e Kubernetes'in yerleşik controller'ı değil, AWS Load Balancer Controller baksın
     service.beta.kubernetes.io/aws-load-balancer-type: external
