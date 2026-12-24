@@ -4,6 +4,9 @@ kind: AppProject
 metadata:
   name: platform
   namespace: argocd
+  annotations:
+    # Kök uygulama önce projeleri, sonra uygulamaları oluşturur
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   description: Cluster araçları (metrics-server, Vault, Cluster Autoscaler, observability)
   sourceRepos:

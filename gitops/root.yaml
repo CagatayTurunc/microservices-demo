@@ -1,0 +1,41 @@
+# App of apps: gitops/apps klasöründeki her dosyayı ArgoCD kendisi uygular.
+# Elle uygulanan tek dosya budur. Yeni araç eklemek için apps/ altına dosya koyup commit'lemek yeter.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  description: Diğer Application ve AppProject'leri yöneten kök uygulama
+  sourceRepos:
+    - https://github.com/CagatayTurunc/microservices-demo.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: argocd
+  # Sadece ArgoCD tanımları oluşturabilir; pod, Secret, rol oluşturamaz
+  namespaceResourceWhitelist:
+    - group: argoproj.io
+      kind: Application
+    - group: argoproj.io
+      kind: AppProject
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  # finalizer bilerek yok: bu kaynak silinirse altındaki uygulamalar silinmez
+spec:
+  project: root
+  source:
+    repoURL: https://github.com/CagatayTurunc/microservices-demo.git
+    targetRevision: main
+    path: gitops/apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      # false: apps/ altından yanlışlıkla silinen bir dosya, çalışan aracı cluster'dan silmesin
+      prune: false
+      selfHeal: true

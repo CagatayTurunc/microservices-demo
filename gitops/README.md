@@ -3,6 +3,7 @@
 | Dosya | Görevi |
 | --- | --- |
 | `argocd/values.yaml` | ArgoCD'nin kendi kurulum ayarları |
+| `root.yaml` | App of apps: `apps/` altındaki her şeyi ArgoCD'ye tanıtır |
 | `apps/project.yaml` | AppProject: izin verilen repo ve namespace |
 | `apps/online-boutique.yaml` | Application: hangi chart, hangi values, nereye |
 | `apps/platform-project.yaml` | Cluster araçları için ayrı AppProject |
@@ -29,15 +30,16 @@ helm upgrade --install argocd argo-cd \
 kubectl get pods -n argocd
 ```
 
-## 2. Uygulamayı tanıt
+## 2. Uygulamaları tanıt (app of apps)
 
 ```
-kubectl apply -f gitops/apps/platform-project.yaml
-kubectl apply -f gitops/apps/metrics-server.yaml
-kubectl apply -f gitops/apps/project.yaml
-kubectl apply -f gitops/apps/online-boutique.yaml
+kubectl apply -f gitops/root.yaml
 kubectl get application -n argocd -w
 ```
+
+`apps/` altındaki bütün proje ve uygulamalar buradan gelir. Aşağıdaki bölümlerdeki `kubectl apply` komutları
+sadece araçları tek tek kurmak içindir. Sıfırdan kurulumda Vault'un ilk ayarı (`vault/setup.sh`) yapılana kadar
+Vault'tan secret okuyan uygulamalar bekler.
 
 ## 3. Arayüzlere gir
 
@@ -141,9 +143,13 @@ kubectl port-forward svc/rancher -n cattle-system 8443:443       # https://local
 ## Kaldırma
 
 Önce uygulama, sonra ArgoCD. Tersi yapılırsa finalizer'ı işleyecek kimse kalmaz ve Application silinirken takılır.
+En önce `root` silinir, yoksa silinen uygulamaları geri oluşturur. Operator'lar, yönettikleri kaynaklardan sonra silinir.
 
 ```
+kubectl delete application root -n argocd
 kubectl delete -f gitops/apps/online-boutique.yaml
+kubectl delete -f gitops/apps/tracing.yaml -f gitops/apps/logging.yaml -f gitops/apps/kube-prometheus-stack.yaml
+kubectl delete -f gitops/apps/eck-operator.yaml
 kubectl delete -f gitops/apps/cluster-autoscaler.yaml
 kubectl delete -f gitops/apps/vault-secrets-operator.yaml -f gitops/apps/vault.yaml
 kubectl delete -f gitops/apps/metrics-server.yaml

@@ -4,6 +4,9 @@ kind: AppProject
 metadata:
   name: case-lab
   namespace: argocd
+  annotations:
+    # Kök uygulama önce projeleri, sonra uygulamaları oluşturur
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   description: Kloia case lab uygulamaları
   sourceRepos:
