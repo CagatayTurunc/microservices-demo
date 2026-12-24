@@ -11,6 +11,8 @@ spec:
     - https://helm.releases.hashicorp.com
     - https://kubernetes.github.io/autoscaler
     - https://prometheus-community.github.io/helm-charts
+    - https://helm.elastic.co
+    - https://fluent.github.io/helm-charts
     - https://github.com/CagatayTurunc/microservices-demo.git
   destinations:
     - server: https://kubernetes.default.svc
@@ -21,6 +23,10 @@ spec:
       namespace: vault-secrets-operator-system
     - server: https://kubernetes.default.svc
       namespace: cluster-monitoring
+    - server: https://kubernetes.default.svc
+      namespace: elastic-system
+    - server: https://kubernetes.default.svc
+      namespace: cluster-logging
   clusterResourceWhitelist:
     - group: rbac.authorization.k8s.io
       kind: ClusterRole

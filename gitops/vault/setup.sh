@@ -61,4 +61,18 @@ v kv get secret/cluster-monitoring/grafana </dev/null >/dev/null 2>&1 ||
   printf '{"admin-user":"admin","admin-password":"%s"}' "$(openssl rand -base64 24)" |
     v kv put secret/cluster-monitoring/grafana -
 
+echo "== 8. Loglar: Fluent Bit'in Elasticsearch kullanıcısı, rastgele parola (varsa dokunulmaz)"
+v policy write cluster-logging - <<'P'
+path "secret/data/cluster-logging/fluent-bit" {
+  capabilities = ["read"]
+}
+P
+v write auth/kubernetes/role/cluster-logging \
+  bound_service_account_names=logging-vault \
+  bound_service_account_namespaces=cluster-logging \
+  audience=vault token_policies=cluster-logging token_ttl=1h </dev/null
+v kv get secret/cluster-logging/fluent-bit </dev/null >/dev/null 2>&1 ||
+  printf '{"username":"fluent-bit","roles":"fluent_bit","password":"%s"}' "$(openssl rand -hex 24)" |
+    v kv put secret/cluster-logging/fluent-bit -
+
 echo "Tamam"

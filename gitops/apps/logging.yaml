@@ -1,0 +1,39 @@
+# Loglar (EFK): Fluent Bit her node'dan toplar, Elasticsearch saklar, Kibana gösterir.
+# Önce eck-operator kurulmalı.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: logging
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  sources:
+    - repoURL: https://fluent.github.io/helm-charts
+      chart: fluent-bit
+      targetRevision: 0.59.1
+      helm:
+        releaseName: fluent-bit
+        valueFiles:
+          - $repo/gitops/logging/fluent-bit.values.yaml
+    - repoURL: https://github.com/CagatayTurunc/microservices-demo.git
+      targetRevision: main
+      ref: repo
+      path: gitops/logging/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cluster-logging
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

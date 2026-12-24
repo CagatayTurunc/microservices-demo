@@ -1,0 +1,50 @@
+# Tek kopya, kalıcı disk yok: lab. Node'lar kapanınca loglar silinir ve bu kaynak yeniden
+# oluşturulmalıdır (gitops/README.md, "Loglar"). Prod'da 3 kopya ve EBS diski.
+apiVersion: elasticsearch.k8s.elastic.co/v1
+kind: Elasticsearch
+metadata:
+  name: elasticsearch
+  namespace: cluster-logging
+spec:
+  version: 9.6.0
+  auth:
+    roles:
+      - secretName: elasticsearch-roles
+    fileRealm:
+      - secretName: fluent-bit-user
+  nodeSets:
+    - name: default
+      count: 1
+      config:
+        # Node'un çekirdek ayarına (vm.max_map_count) dokunmamak için
+        node.store.allow_mmap: false
+        # Makine öğrenmesi kullanılmıyor, bellek açılıyor
+        xpack.ml.enabled: false
+      podTemplate:
+        spec:
+          containers:
+            - name: elasticsearch
+              resources:
+                requests:
+                  cpu: 250m
+                  memory: 2Gi
+                limits:
+                  memory: 2Gi
+          volumes:
+            - name: elasticsearch-data
+              emptyDir: {}
+---
+# Fluent Bit'in rolü: sadece kubernetes-* log index'lerine yazar, okuyamaz ve silemez.
+# Parola içermediği için repoda durabilir.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: elasticsearch-roles
+  namespace: cluster-logging
+stringData:
+  roles.yml: |-
+    fluent_bit:
+      cluster: [monitor, manage_index_templates]
+      indices:
+        - names: ["kubernetes-*"]
+          privileges: [create_index, auto_configure, write, view_index_metadata]

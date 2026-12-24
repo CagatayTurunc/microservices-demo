@@ -1,0 +1,46 @@
+# ECK operator: aşağıdaki "Elasticsearch" ve "Kibana" tanımlarını okuyup kuran, Elastic'in kendi aracı.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: eck-operator
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: https://helm.elastic.co
+    chart: eck-operator
+    targetRevision: 3.6.0
+    helm:
+      releaseName: eck-operator
+      valuesObject:
+        # Tanımları kaydetmeden önce denetleyen webhook. Lab'da kapalı, prod'da açılır.
+        webhook:
+          enabled: false
+        serviceMonitor:
+          enabled: false
+        telemetry:
+          disabled: true
+        resources:
+          requests:
+            cpu: 50m
+            memory: 150Mi
+          limits:
+            memory: 512Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: elastic-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

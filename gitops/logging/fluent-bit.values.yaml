@@ -1,0 +1,108 @@
+# Fluent Bit (chart fluent/fluent-bit 0.59.1): her node'da bir pod, container loglarını toplar.
+testFramework:
+  enabled: false
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 128Mi
+
+env:
+  - name: ES_USER
+    valueFrom:
+      secretKeyRef:
+        name: fluent-bit-user
+        key: username
+  - name: ES_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: fluent-bit-user
+        key: password
+
+# Elasticsearch'ün sertifikasını doğrulamak için, ECK oluşturur
+extraVolumes:
+  - name: es-ca
+    secret:
+      secretName: elasticsearch-es-http-certs-public
+extraVolumeMounts:
+  - name: es-ca
+    mountPath: /fluent-bit/es-ca
+    readOnly: true
+
+# Elasticsearch açılana kadar bekler, sonra log index'lerinin ayarını yazar.
+# Tek kopya Elasticsearch'te yedek (replica) 0 olmalı, yoksa durum hep "yellow" kalır.
+initContainers:
+  - name: index-template
+    image: curlimages/curl:8.11.1
+    env:
+      - name: ES_USER
+        valueFrom:
+          secretKeyRef:
+            name: fluent-bit-user
+            key: username
+      - name: ES_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: fluent-bit-user
+            key: password
+    command:
+      - sh
+      - -c
+      - |
+        until curl -sS -f --max-time 10 --cacert /es-ca/ca.crt -u "$ES_USER:$ES_PASSWORD" \
+          -X PUT https://elasticsearch-es-http.cluster-logging.svc:9200/_index_template/kubernetes \
+          -H 'Content-Type: application/json' \
+          -d '{"index_patterns":["kubernetes-*"],"template":{"settings":{"number_of_shards":1,"number_of_replicas":0}}}'
+        do echo "Elasticsearch bekleniyor"; sleep 10; done
+    resources:
+      requests:
+        cpu: 10m
+        memory: 16Mi
+      limits:
+        memory: 64Mi
+    volumeMounts:
+      - name: es-ca
+        mountPath: /es-ca
+        readOnly: true
+
+config:
+  inputs: |
+    [INPUT]
+        Name tail
+        Path /var/log/containers/*.log
+        Exclude_Path /var/log/containers/fluent-bit-*.log
+        multiline.parser docker, cri
+        Tag kube.*
+        Mem_Buf_Limit 10MB
+        Skip_Long_Lines On
+
+  # Log satırına pod, namespace ve label bilgisini ekler. Satırın kendisi "log" alanında metin kalır:
+  # JSON'u alanlara ayırmak servisler arasında alan tipi çakışması çıkarabilir.
+  filters: |
+    [FILTER]
+        Name kubernetes
+        Match kube.*
+        Merge_Log Off
+        Labels On
+        Annotations Off
+        K8S-Logging.Exclude On
+
+  outputs: |
+    [OUTPUT]
+        Name es
+        Match kube.*
+        Host elasticsearch-es-http.cluster-logging.svc
+        Port 9200
+        HTTP_User ${ES_USER}
+        HTTP_Passwd ${ES_PASSWORD}
+        tls On
+        tls.verify On
+        tls.ca_file /fluent-bit/es-ca/ca.crt
+        Suppress_Type_Name On
+        Logstash_Format On
+        Logstash_Prefix kubernetes
+        Replace_Dots On
+        Trace_Error On
+        Retry_Limit 10

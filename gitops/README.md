@@ -10,6 +10,8 @@
 | `apps/vault.yaml` | Vault sunucusu (veri DynamoDB'de, kilit anahtarı KMS'te) |
 | `apps/vault-secrets-operator.yaml` | Vault'taki değeri Kubernetes Secret'ına kopyalar |
 | `apps/cluster-autoscaler.yaml` | Pod sığmayınca node ekler, boş node'u kapatır |
+| `apps/kube-prometheus-stack.yaml`, `monitoring/` | Metrikler: Prometheus, Grafana, Alertmanager |
+| `apps/eck-operator.yaml`, `apps/logging.yaml`, `logging/` | Loglar: Elasticsearch, Kibana, Fluent Bit |
 | `vault/setup.sh` | Vault'un ilk ayarları: giriş, izin, ilk değer |
 | `rancher/values.yaml` | Rancher'ın kurulum ayarları (Helm ile kurulur) |
 | `envs/lab/values.yaml` | Uygulamanın lab ayarları: ECR adresi, image tag'i, HPA |
@@ -86,6 +88,31 @@ Gece node'ları kapatmadan önce autoscaler durdurulur, node'lar açılınca `--
 
 ```
 kubectl scale deploy/cluster-autoscaler -n kube-system --replicas=0
+```
+
+## Metrikler
+
+```
+bash gitops/vault/setup.sh
+kubectl apply -f gitops/apps/platform-project.yaml -f gitops/apps/kube-prometheus-stack.yaml
+kubectl port-forward svc/kube-prometheus-stack-grafana -n cluster-monitoring 3000:80      # http://localhost:3000
+```
+
+## Loglar
+
+```
+bash gitops/vault/setup.sh
+kubectl apply -f gitops/apps/platform-project.yaml -f gitops/apps/eck-operator.yaml
+kubectl rollout status statefulset/elastic-operator -n elastic-system
+kubectl apply -f gitops/apps/logging.yaml
+kubectl port-forward svc/kibana-kb-http -n cluster-logging 5601:5601                      # https://localhost:5601, kullanıcı: elastic
+```
+
+Kalıcı disk yok. Node'lar kapanıp açıldıktan sonra Elasticsearch eski cluster'ını arar ve açılamaz.
+Kaynak silinir, ArgoCD boş olarak yeniden oluşturur:
+
+```
+kubectl delete elasticsearch elasticsearch -n cluster-logging
 ```
 
 ## Rancher

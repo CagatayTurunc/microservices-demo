@@ -1,0 +1,46 @@
+# Fluent Bit'in Elasticsearch kullanıcısı: Vault'taki secret/cluster-logging/fluent-bit
+# -> Secret "fluent-bit-user" (username, password, roles). Hem Elasticsearch hem Fluent Bit bunu okur.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: logging-vault
+  namespace: cluster-logging
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultConnection
+metadata:
+  name: vault
+  namespace: cluster-logging
+spec:
+  address: http://vault.vault.svc:8200
+  skipTLSVerify: false
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: logging-vault
+  namespace: cluster-logging
+spec:
+  vaultConnectionRef: vault
+  method: kubernetes
+  mount: kubernetes
+  kubernetes:
+    role: cluster-logging
+    serviceAccount: logging-vault
+    audiences:
+      - vault
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: fluent-bit-user
+  namespace: cluster-logging
+spec:
+  vaultAuthRef: logging-vault
+  mount: secret
+  type: kv-v2
+  path: cluster-logging/fluent-bit
+  refreshAfter: 60s
+  destination:
+    name: fluent-bit-user
+    create: true
