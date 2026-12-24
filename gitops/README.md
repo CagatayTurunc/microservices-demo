@@ -9,6 +9,7 @@
 | `apps/metrics-server.yaml` | CPU/bellek ölçümü, HPA bunu okur |
 | `apps/vault.yaml` | Vault sunucusu (veri DynamoDB'de, kilit anahtarı KMS'te) |
 | `apps/vault-secrets-operator.yaml` | Vault'taki değeri Kubernetes Secret'ına kopyalar |
+| `apps/cluster-autoscaler.yaml` | Pod sığmayınca node ekler, boş node'u kapatır |
 | `vault/setup.sh` | Vault'un ilk ayarları: giriş, izin, ilk değer |
 | `rancher/values.yaml` | Rancher'ın kurulum ayarları (Helm ile kurulur) |
 | `envs/lab/values.yaml` | Uygulamanın lab ayarları: ECR adresi, image tag'i, HPA |
@@ -71,6 +72,22 @@ bash gitops/vault/setup.sh
 `init` bir kez çalıştırılır. Çıktısındaki recovery key ve root token parola yöneticisine kaydedilir, repoya yazılmaz.
 Ardından `envs/lab/values.yaml` içinde `frontend.vault.enabled: true` yapılıp push'lanır.
 
+## Cluster Autoscaler
+
+Önce AWS tarafı: `case-lab-infra/live/lab/eu-west-1/cluster-autoscaler` içinde `terragrunt apply`. Sonra:
+
+```
+kubectl apply -f gitops/apps/platform-project.yaml -f gitops/apps/cluster-autoscaler.yaml
+kubectl rollout status deploy/cluster-autoscaler -n kube-system
+caffeinate -i bash gitops/demo/autoscaler-demo.sh
+```
+
+Gece node'ları kapatmadan önce autoscaler durdurulur, node'lar açılınca `--replicas=1` ile geri açılır:
+
+```
+kubectl scale deploy/cluster-autoscaler -n kube-system --replicas=0
+```
+
 ## Rancher
 
 Önce `case-lab-infra` tarafında node security group'unda 6666 portu açık olmalı (`modules/eks`). Sonra:
@@ -90,6 +107,7 @@ kubectl port-forward svc/rancher -n cattle-system 8443:443       # https://local
 
 ```
 kubectl delete -f gitops/apps/online-boutique.yaml
+kubectl delete -f gitops/apps/cluster-autoscaler.yaml
 kubectl delete -f gitops/apps/vault-secrets-operator.yaml -f gitops/apps/vault.yaml
 kubectl delete -f gitops/apps/metrics-server.yaml
 helm uninstall argocd -n argocd
