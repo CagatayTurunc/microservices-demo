@@ -2,6 +2,10 @@
 testFramework:
   enabled: false
 
+# Node doluysa bile her node'da çalışmalı: gerekirse Kubernetes daha düşük öncelikli bir pod'u
+# başka node'a taşıyıp yer açar. Yeni node bunu çözmez, çünkü pod o node'a aittir.
+priorityClassName: system-node-critical
+
 resources:
   requests:
     cpu: 20m
