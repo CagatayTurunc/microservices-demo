@@ -92,9 +92,9 @@ spec:
           value: "{{ .Values.currencyService.name }}:7000"
         - name: CART_SERVICE_ADDR
           value: "{{ .Values.cartService.name }}:7070"
-        {{- if .Values.opentelemetryCollector.create }}
+        {{- if or .Values.opentelemetryCollector.create .Values.opentelemetryCollector.address }}
         - name: COLLECTOR_SERVICE_ADDR
-          value: "{{ .Values.opentelemetryCollector.name }}:4317"
+          value: {{ .Values.opentelemetryCollector.address | default (printf "%s:4317" .Values.opentelemetryCollector.name) | quote }}
         - name: OTEL_SERVICE_NAME
           value: "{{ .Values.checkoutService.name }}"
         {{- end }}

@@ -75,15 +75,17 @@ spec:
         env:
         - name: PORT
           value: "50051"
-        {{- if .Values.opentelemetryCollector.create }}
+        {{- if or .Values.opentelemetryCollector.create .Values.opentelemetryCollector.address }}
         - name: COLLECTOR_SERVICE_ADDR
-          value: "{{ .Values.opentelemetryCollector.name }}:4317"
+          value: {{ .Values.opentelemetryCollector.address | default (printf "%s:4317" .Values.opentelemetryCollector.name) | quote }}
         - name: OTEL_SERVICE_NAME
           value: "{{ .Values.paymentService.name }}"
         {{- end }}
         {{- if .Values.googleCloudOperations.tracing }}
         - name: ENABLE_TRACING
           value: "1"
+        - name: OTEL_EXPORTER_OTLP_INSECURE
+          value: "true"
         {{- end }}
         {{- if not .Values.googleCloudOperations.profiler }}
         - name: DISABLE_PROFILER

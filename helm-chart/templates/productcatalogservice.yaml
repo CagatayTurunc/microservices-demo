@@ -75,9 +75,9 @@ spec:
         env:
         - name: PORT
           value: "3550"
-        {{- if .Values.opentelemetryCollector.create }}
+        {{- if or .Values.opentelemetryCollector.create .Values.opentelemetryCollector.address }}
         - name: COLLECTOR_SERVICE_ADDR
-          value: "{{ .Values.opentelemetryCollector.name }}:4317"
+          value: {{ .Values.opentelemetryCollector.address | default (printf "%s:4317" .Values.opentelemetryCollector.name) | quote }}
         - name: OTEL_SERVICE_NAME
           value: "{{ .Values.productCatalogService.name }}"
         {{- end }}

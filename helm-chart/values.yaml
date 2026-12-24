@@ -44,6 +44,8 @@ authorizationPolicies:
 opentelemetryCollector:
   create: false
   name: opentelemetrycollector
+  # Address (host:port) of an existing collector. Use it instead of create when the collector is installed separately.
+  address: ""
   # Specifies the project id for the otel collector. If set as "PROJECT_ID" (default value), an initContainer will automatically retrieve the project id value from the metadata server.
   projectId: "PROJECT_ID"
   # Resource requests and limits for the initContainer that retrieves the project id.

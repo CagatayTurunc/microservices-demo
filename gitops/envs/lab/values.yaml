@@ -6,6 +6,13 @@ images:
   # CI'ın gönderdiği image'ların tag'i: tam commit SHA'sı
   tag: "9ee7f15a1a8bf7f91647df959bc86b7994b72075"
 
+# İzler (trace) cluster'daki OpenTelemetry Collector'a gider (gitops/apps/tracing.yaml).
+# Ayarın adı "googleCloudOperations" ama sadece uygulamadaki tracing kodunu açar.
+googleCloudOperations:
+  tracing: true
+opentelemetryCollector:
+  address: otel-collector.cluster-tracing.svc:4317
+
 frontend:
   # true olursa chart, kloia:lab=case tag'i olmayan bir load balancer açar.
   # Tag'siz load balancer silinemez. Siteye port-forward ile girilecek.

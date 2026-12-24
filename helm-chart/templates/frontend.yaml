@@ -110,9 +110,9 @@ spec:
             value: "{{ .Values.shoppingAssistantService.name }}:80"
           - name: ENV_PLATFORM
             value: {{ .Values.frontend.platform | quote }}
-          {{- if .Values.opentelemetryCollector.create }}
+          {{- if or .Values.opentelemetryCollector.create .Values.opentelemetryCollector.address }}
           - name: COLLECTOR_SERVICE_ADDR
-            value: "{{ .Values.opentelemetryCollector.name }}:4317"
+            value: {{ .Values.opentelemetryCollector.address | default (printf "%s:4317" .Values.opentelemetryCollector.name) | quote }}
           - name: OTEL_SERVICE_NAME
             value: "{{ .Values.frontend.name }}"
           {{- end }}
