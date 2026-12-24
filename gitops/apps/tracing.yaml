@@ -1,0 +1,44 @@
+# İzler (trace): uygulama -> OpenTelemetry Collector -> Jaeger.
+# Uygulama sadece Collector'ı tanır. Jaeger yerine başka araç gelirse uygulama değişmez.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tracing
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  sources:
+    - repoURL: https://jaegertracing.github.io/helm-charts
+      chart: jaeger
+      targetRevision: 4.21.0
+      helm:
+        releaseName: jaeger
+        valueFiles:
+          - $repo/gitops/tracing/jaeger.values.yaml
+    - repoURL: https://open-telemetry.github.io/opentelemetry-helm-charts
+      chart: opentelemetry-collector
+      targetRevision: 0.185.0
+      helm:
+        releaseName: otel-collector
+        valueFiles:
+          - $repo/gitops/tracing/otel-collector.values.yaml
+    - repoURL: https://github.com/CagatayTurunc/microservices-demo.git
+      targetRevision: main
+      ref: repo
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cluster-tracing
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

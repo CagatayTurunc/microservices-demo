@@ -12,6 +12,7 @@
 | `apps/cluster-autoscaler.yaml` | Pod sığmayınca node ekler, boş node'u kapatır |
 | `apps/kube-prometheus-stack.yaml`, `monitoring/` | Metrikler: Prometheus, Grafana, Alertmanager |
 | `apps/eck-operator.yaml`, `apps/logging.yaml`, `logging/` | Loglar: Elasticsearch, Kibana, Fluent Bit |
+| `apps/tracing.yaml`, `tracing/` | İzler: OpenTelemetry Collector, Jaeger |
 | `vault/setup.sh` | Vault'un ilk ayarları: giriş, izin, ilk değer |
 | `rancher/values.yaml` | Rancher'ın kurulum ayarları (Helm ile kurulur) |
 | `envs/lab/values.yaml` | Uygulamanın lab ayarları: ECR adresi, image tag'i, HPA |
@@ -113,6 +114,15 @@ Kaynak silinir, ArgoCD boş olarak yeniden oluşturur:
 
 ```
 kubectl delete elasticsearch elasticsearch -n cluster-logging
+```
+
+## İzler (trace)
+
+Önce Collector ve Jaeger, sonra `envs/lab/values.yaml` içindeki `tracing: true` commit'lenir.
+
+```
+kubectl apply -f gitops/apps/platform-project.yaml -f gitops/apps/tracing.yaml
+kubectl port-forward svc/jaeger -n cluster-tracing 16686:16686                            # http://localhost:16686
 ```
 
 ## Rancher

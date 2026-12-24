@@ -1,0 +1,44 @@
+# Jaeger v2 (chart jaegertracing/jaeger 4.21.0): izleri saklar ve gösterir.
+# İzler bellekte durur, pod yeniden başlayınca silinir. Prod'da depo olarak Elasticsearch.
+fullnameOverride: jaeger
+
+jaeger:
+  resources:
+    requests:
+      cpu: 30m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+userconfig:
+  service:
+    extensions: [jaeger_storage, jaeger_query, healthcheckv2]
+    pipelines:
+      traces:
+        receivers: [otlp]
+        processors: [batch]
+        exporters: [jaeger_storage_exporter]
+  extensions:
+    healthcheckv2:
+      use_v2: true
+      http:
+        endpoint: 0.0.0.0:13133
+    jaeger_query:
+      storage:
+        traces: memory_store
+    jaeger_storage:
+      backends:
+        memory_store:
+          memory:
+            # Dolunca en eski iz silinir
+            max_traces: 10000
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+  processors:
+    batch: {}
+  exporters:
+    jaeger_storage_exporter:
+      trace_storage: memory_store

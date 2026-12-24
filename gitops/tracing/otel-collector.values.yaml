@@ -1,0 +1,44 @@
+# OpenTelemetry Collector (chart opentelemetry-collector 0.185.0): izleri toplar, Jaeger'a iletir.
+fullnameOverride: otel-collector
+mode: deployment
+image:
+  repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s
+
+resources:
+  requests:
+    cpu: 30m
+    memory: 128Mi
+  limits:
+    memory: 256Mi
+
+# Sadece OTLP ile gelen izler kullanılıyor, chart'ın diğer girişleri kapalı
+ports:
+  otlp-http:
+    enabled: false
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
+
+config:
+  receivers:
+    jaeger: null
+    zipkin: null
+    prometheus: null
+  exporters:
+    otlp_grpc/jaeger:
+      endpoint: jaeger.cluster-tracing.svc:4317
+      tls:
+        # Cluster içi, şifresiz
+        insecure: true
+  service:
+    pipelines:
+      logs: null
+      metrics: null
+      traces:
+        receivers: [otlp]
+        exporters: [otlp_grpc/jaeger]

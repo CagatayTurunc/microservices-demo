@@ -53,6 +53,13 @@ grafana:
     userKey: admin-user
     passwordKey: admin-password
   defaultDashboardsTimezone: Europe/Istanbul
+  # İzler de Grafana'dan görülebilsin
+  additionalDataSources:
+    - name: Jaeger
+      type: jaeger
+      uid: jaeger
+      access: proxy
+      url: http://jaeger.cluster-tracing.svc:16686
   resources:
     requests:
       cpu: 50m
