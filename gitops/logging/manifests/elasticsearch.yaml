@@ -34,7 +34,7 @@ spec:
             - name: elasticsearch-data
               emptyDir: {}
 ---
-# Fluent Bit'in rolü: sadece kubernetes-* log index'lerine yazar, okuyamaz ve silemez.
+# Fluent Bit'in rolü: sadece kubernetes-* log index'lerine yazar. Logları okuyamaz, başka index'e dokunamaz.
 # Parola içermediği için repoda durabilir.
 apiVersion: v1
 kind: Secret
