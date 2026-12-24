@@ -47,4 +47,18 @@ echo "== 6. İlk değer (varsa dokunulmaz)"
 v kv get secret/online-boutique/frontend </dev/null >/dev/null 2>&1 ||
   v kv put secret/online-boutique/frontend message="Bu mesaj Vault'tan geliyor" </dev/null
 
+echo "== 7. Grafana: kendi secret'ını okuma izni ve rastgele ilk parola (varsa dokunulmaz)"
+v policy write cluster-monitoring - <<'P'
+path "secret/data/cluster-monitoring/grafana" {
+  capabilities = ["read"]
+}
+P
+v write auth/kubernetes/role/cluster-monitoring \
+  bound_service_account_names=grafana-vault \
+  bound_service_account_namespaces=cluster-monitoring \
+  audience=vault token_policies=cluster-monitoring token_ttl=1h </dev/null
+v kv get secret/cluster-monitoring/grafana </dev/null >/dev/null 2>&1 ||
+  printf '{"admin-user":"admin","admin-password":"%s"}' "$(openssl rand -base64 24)" |
+    v kv put secret/cluster-monitoring/grafana -
+
 echo "Tamam"

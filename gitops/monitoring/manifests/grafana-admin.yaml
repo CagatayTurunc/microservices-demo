@@ -1,0 +1,46 @@
+# Grafana'nın yönetici parolası: Vault'taki secret/cluster-monitoring/grafana -> Secret "grafana-admin"
+# Vault'a bu kimlikle girilir; Vault'taki rol sadece bu ServiceAccount'u kabul eder
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: grafana-vault
+  namespace: cluster-monitoring
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultConnection
+metadata:
+  name: vault
+  namespace: cluster-monitoring
+spec:
+  address: http://vault.vault.svc:8200
+  skipTLSVerify: false
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: grafana-vault
+  namespace: cluster-monitoring
+spec:
+  vaultConnectionRef: vault
+  method: kubernetes
+  mount: kubernetes
+  kubernetes:
+    role: cluster-monitoring
+    serviceAccount: grafana-vault
+    audiences:
+      - vault
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: grafana-admin
+  namespace: cluster-monitoring
+spec:
+  vaultAuthRef: grafana-vault
+  mount: secret
+  type: kv-v2
+  path: cluster-monitoring/grafana
+  refreshAfter: 60s
+  destination:
+    name: grafana-admin
+    create: true

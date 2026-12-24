@@ -1,0 +1,77 @@
+# kube-prometheus-stack ayarları (chart 96.9.3). Buraya parola yazılmaz: repo public.
+# Load balancer ve ingress yok, arayüzlere port-forward ile girilir.
+
+# EKS bu üçünü AWS tarafında çalıştırır, dışarıdan ölçülemez. Açık kalırsa boşuna alarm üretir.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+
+prometheusOperator:
+  # Kural dosyalarını kaydetmeden önce denetleyen webhook. Lab'da kapalı, prod'da açılır.
+  admissionWebhooks:
+    enabled: false
+  tls:
+    enabled: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 256Mi
+
+prometheus:
+  prometheusSpec:
+    # Kalıcı disk yok: node'lar gece kapanınca geçmiş silinir. Prod'da EBS diski ve daha uzun süre.
+    retention: 2d
+    # Başka chart'ların ServiceMonitor'larını da oku, sadece bu chart'ınkileri değil
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 768Mi
+      limits:
+        memory: 1536Mi
+
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+
+grafana:
+  # Kullanıcı adı ve parola Vault'tan gelir (manifests/grafana-admin.yaml)
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  defaultDashboardsTimezone: Europe/Istanbul
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+
+prometheus-node-exporter:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 64Mi

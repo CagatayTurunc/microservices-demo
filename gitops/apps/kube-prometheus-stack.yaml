@@ -1,0 +1,40 @@
+# Metrikler: Prometheus toplar, Grafana gösterir, Alertmanager alarmları yönetir.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kube-prometheus-stack
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 96.9.3
+      helm:
+        releaseName: kube-prometheus-stack
+        valueFiles:
+          - $repo/gitops/monitoring/values.yaml
+    # Yukarıdaki values dosyası bu repodan okunur. Ayrıca Grafana parolasını Vault'tan alan tanımlar.
+    - repoURL: https://github.com/CagatayTurunc/microservices-demo.git
+      targetRevision: main
+      ref: repo
+      path: gitops/monitoring/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cluster-monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # CRD'ler normal apply için fazla büyük
+      - ServerSideApply=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
