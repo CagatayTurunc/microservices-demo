@@ -4,7 +4,7 @@
 images:
   repository: 471112841735.dkr.ecr.eu-west-1.amazonaws.com/case-lab-cagatay
   # CI'ın gönderdiği image'ların tag'i: tam commit SHA'sı
-  tag: "b451976c38c44f8fe7024d69e57be952cf463e9d"
+  tag: "e9aa9b277123fe217689633f945bfb514ba3d97f"
 
 # İzler (trace) cluster'daki OpenTelemetry Collector'a gider (gitops/apps/tracing.yaml).
 # Ayarın adı "googleCloudOperations" ama sadece uygulamadaki tracing kodunu açar.
