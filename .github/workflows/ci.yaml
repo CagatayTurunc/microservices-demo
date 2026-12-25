@@ -19,9 +19,75 @@ concurrency:
 env:
   AWS_REGION: eu-west-1
   ECR_PREFIX: case-lab-cagatay
+  SCAN_EXIT_CODE: "0"
 
 jobs:
+  # Image'lar ECR'a gitmeden önce bilinen güvenlik açıklarına karşı taranır.
+  # Bu job'da AWS girişi bilerek yok: tarama aracı ele geçirilse bile buluta erişemez.
+  scan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { service: adservice, context: src/adservice }
+          - { service: cartservice, context: src/cartservice/src }
+          - { service: checkoutservice, context: src/checkoutservice }
+          - { service: currencyservice, context: src/currencyservice }
+          - { service: emailservice, context: src/emailservice }
+          - { service: frontend, context: src/frontend }
+          - { service: loadgenerator, context: src/loadgenerator }
+          - { service: paymentservice, context: src/paymentservice }
+          - { service: productcatalogservice, context: src/productcatalogservice }
+          - { service: recommendationservice, context: src/recommendationservice }
+          - { service: shippingservice, context: src/shippingservice }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@v4
+
+      # Sadece bu makinede kalır, bir yere gönderilmez
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64
+          load: true
+          provenance: false
+          tags: scan/${{ matrix.service }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,scope=${{ matrix.service }}
+
+      # Tag değil commit SHA'sı: Mart 2026'da bu action'ın tag'leri ele geçirilip zararlı koda yönlendirildi
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.76.2
+          image-ref: scan/${{ matrix.service }}:${{ github.sha }}
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          # Henüz düzeltmesi çıkmamış açıklar listelenmez, yapılacak bir şey yok
+          ignore-unfixed: true
+          # 0: sadece raporla. 1: açık varsa dur, image ECR'a gitmesin
+          exit-code: ${{ env.SCAN_EXIT_CODE }}
+          format: table
+          output: trivy.txt
+
+      - if: always() && hashFiles('trivy.txt') != ''
+        run: |
+          {
+            echo "### ${{ matrix.service }}"
+            echo '```'
+            head -c 60000 trivy.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat trivy.txt
+
   build:
+    needs: scan
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
