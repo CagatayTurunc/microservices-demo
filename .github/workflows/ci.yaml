@@ -19,7 +19,6 @@ concurrency:
 env:
   AWS_REGION: eu-west-1
   ECR_PREFIX: case-lab-cagatay
-  SCAN_EXIT_CODE: "0"
 
 jobs:
   # Image'lar ECR'a gitmeden önce bilinen güvenlik açıklarına karşı taranır.
@@ -71,8 +70,6 @@ jobs:
           severity: HIGH,CRITICAL
           # Henüz düzeltmesi çıkmamış açıklar listelenmez, yapılacak bir şey yok
           ignore-unfixed: true
-          # 0: sadece raporla. 1: açık varsa dur, image ECR'a gitmesin
-          exit-code: ${{ env.SCAN_EXIT_CODE }}
           format: table
           output: trivy.txt
 
@@ -85,6 +82,17 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           cat trivy.txt
+
+      # Kapı: düzeltmesi olan CRITICAL açık varsa burada durur, image ECR'a gitmez ve site eski sürümde kalır.
+      # HIGH'lar yukarıda raporlanır ama durdurmaz.
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          skip-setup-trivy: true
+          image-ref: scan/${{ matrix.service }}:${{ github.sha }}
+          scanners: vuln,secret
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
 
   build:
     needs: scan
