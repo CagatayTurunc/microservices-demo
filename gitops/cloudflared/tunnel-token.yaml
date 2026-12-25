@@ -1,0 +1,50 @@
+# Tunnel token'ı: Vault'taki secret/cloudflared/tunnel -> Secret "cloudflared-tunnel"
+# Vault'a bu kimlikle girilir; Vault'taki rol sadece bu ServiceAccount'u kabul eder
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloudflared-vault
+  namespace: cloudflared
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultConnection
+metadata:
+  name: vault
+  namespace: cloudflared
+spec:
+  address: http://vault.vault.svc:8200
+  skipTLSVerify: false
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: cloudflared-vault
+  namespace: cloudflared
+spec:
+  vaultConnectionRef: vault
+  method: kubernetes
+  mount: kubernetes
+  kubernetes:
+    role: cloudflared
+    serviceAccount: cloudflared-vault
+    audiences:
+      - vault
+---
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultStaticSecret
+metadata:
+  name: cloudflared-tunnel
+  namespace: cloudflared
+spec:
+  vaultAuthRef: cloudflared-vault
+  mount: secret
+  type: kv-v2
+  path: cloudflared/tunnel
+  refreshAfter: 60s
+  destination:
+    name: cloudflared-tunnel
+    create: true
+  # Token değişirse pod'lar yenilenir
+  rolloutRestartTargets:
+    - kind: Deployment
+      name: cloudflared

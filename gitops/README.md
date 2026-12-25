@@ -16,6 +16,7 @@
 | `apps/tracing.yaml`, `tracing/` | İzler: OpenTelemetry Collector, Jaeger |
 | `apps/aws-load-balancer-controller.yaml` | Service'e göre AWS'de load balancer açar ve siler |
 | `apps/traefik.yaml`, `traefik/` | Dış trafiğin giriş kapısı, tek load balancer |
+| `apps/cloudflared.yaml`, `cloudflared/` | Cloudflare Tunnel'ın cluster içindeki ucu |
 | `vault/setup.sh` | Vault'un ilk ayarları: giriş, izin, ilk değer |
 | `rancher/values.yaml` | Rancher'ın kurulum ayarları (Helm ile kurulur) |
 | `envs/lab/values.yaml` | Uygulamanın lab ayarları: ECR adresi, image tag'i, HPA |
@@ -158,6 +159,16 @@ aws elbv2 describe-load-balancers --names case-lab-cagatay --region eu-west-1
 
 Kapandıysa ikinci komut `LoadBalancerNotFound` der.
 
+## Cloudflare Tunnel (HTTPS, CDN, DDoS koruması)
+
+Yol: ziyaretçi, Cloudflare, `cloudflared`, Traefik, `frontend`. Load balancer gerekmez, `traefik/values.yaml` içinde `ClusterIP` kalır.
+
+1. `case-lab-infra/live/lab/eu-west-1/cloudflare` içinde `CLOUDFLARE_API_TOKEN` ile `terragrunt apply`.
+2. `bash gitops/vault/setup.sh`, sonra tunnel token'ı Vault'ta `secret/cloudflared/tunnel` yoluna, `token` alanına konur.
+3. `apps/cloudflared.yaml` ve `cloudflared/` commit'lenir.
+
+Siteyi kapatmak için `cloudflared/deployment.yaml` içinde `replicas: 0` commit'lenir. Node'lar kapanınca da kapanır.
+
 ## Kaldırma
 
 Load balancer açıksa önce `ClusterIP` commit'lenir ve silindiği görülür. Controller, Traefik'ten sonra silinir.
@@ -168,6 +179,7 @@ En önce `root` silinir, yoksa silinen uygulamaları geri oluşturur. Operator'l
 ```
 kubectl delete application root -n argocd
 kubectl delete -f gitops/apps/online-boutique.yaml
+kubectl delete -f gitops/apps/cloudflared.yaml
 kubectl delete -f gitops/apps/traefik.yaml
 kubectl delete -f gitops/apps/aws-load-balancer-controller.yaml
 kubectl delete -f gitops/apps/tracing.yaml -f gitops/apps/logging.yaml -f gitops/apps/kube-prometheus-stack.yaml

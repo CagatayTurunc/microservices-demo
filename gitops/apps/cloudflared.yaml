@@ -1,0 +1,30 @@
+# cloudflared: Cloudflare Tunnel'ın cluster içindeki ucu. Bağlantıyı dışarı doğru kendisi açar.
+# Tunnel, DNS ve CDN kuralları: case-lab-infra/modules/cloudflare.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudflared
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/CagatayTurunc/microservices-demo.git
+    targetRevision: main
+    path: gitops/cloudflared
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cloudflared
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

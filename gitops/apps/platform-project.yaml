@@ -8,7 +8,7 @@ metadata:
     # Kök uygulama önce projeleri, sonra uygulamaları oluşturur
     argocd.argoproj.io/sync-wave: "-1"
 spec:
-  description: Cluster araçları (metrics-server, Vault, Cluster Autoscaler, observability, Traefik)
+  description: Cluster araçları (metrics-server, Vault, Cluster Autoscaler, observability, Traefik, Cloudflare)
   sourceRepos:
     - https://kubernetes-sigs.github.io/metrics-server/
     - https://helm.releases.hashicorp.com
@@ -38,6 +38,8 @@ spec:
       namespace: cluster-tracing
     - server: https://kubernetes.default.svc
       namespace: traefik
+    - server: https://kubernetes.default.svc
+      namespace: cloudflared
     # Sadece Traefik'in bu namespace'teki Role'ü için
     - server: https://kubernetes.default.svc
       namespace: online-boutique

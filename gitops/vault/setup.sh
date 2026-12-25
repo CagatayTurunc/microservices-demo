@@ -18,16 +18,18 @@ v() {
       'read -r VAULT_TOKEN; export VAULT_TOKEN VAULT_ADDR=http://127.0.0.1:8200; exec vault "$@"' sh "$@"
 }
 
+# Not: aşağıda "grep -q" kullanılmıyor. İlk eşleşmede çıkıp vault'un çıktısını yarıda keser,
+# pipefail bunu hata sayar ve "zaten var" kontrolü bazen yanlış sonuç verir.
 v token lookup -format=json </dev/null >/dev/null || { echo "HATA: token geçersiz ya da Vault kilitli"; exit 1; }
 
 echo "== 1. Kayıt: kim neye erişti, pod log'una yazılsın"
-v audit list </dev/null 2>/dev/null | grep -q '^file/' || v audit enable file file_path=stdout </dev/null
+v audit list </dev/null 2>/dev/null | grep '^file/' >/dev/null || v audit enable file file_path=stdout </dev/null
 
 echo "== 2. Secret deposu (kv, sürüm 2)"
-v secrets list </dev/null | grep -q '^secret/' || v secrets enable -path=secret -version=2 kv </dev/null
+v secrets list </dev/null | grep '^secret/' >/dev/null || v secrets enable -path=secret -version=2 kv </dev/null
 
 echo "== 3. Kubernetes ile giriş"
-v auth list </dev/null | grep -q '^kubernetes/' || v auth enable kubernetes </dev/null
+v auth list </dev/null | grep '^kubernetes/' >/dev/null || v auth enable kubernetes </dev/null
 v write auth/kubernetes/config kubernetes_host=https://kubernetes.default.svc </dev/null
 
 echo "== 4. İzin: sadece frontend'in secret'ını okuyabilir"
@@ -74,5 +76,16 @@ v write auth/kubernetes/role/cluster-logging \
 v kv get secret/cluster-logging/fluent-bit </dev/null >/dev/null 2>&1 ||
   printf '{"username":"fluent-bit","roles":"fluent_bit","password":"%s"}' "$(openssl rand -hex 24)" |
     v kv put secret/cluster-logging/fluent-bit -
+
+echo "== 9. Cloudflare Tunnel: token'ı okuma izni (token'ın kendisi ayrıca konur, bkz. gitops/README.md)"
+v policy write cloudflared - <<'P'
+path "secret/data/cloudflared/tunnel" {
+  capabilities = ["read"]
+}
+P
+v write auth/kubernetes/role/cloudflared \
+  bound_service_account_names=cloudflared-vault \
+  bound_service_account_namespaces=cloudflared \
+  audience=vault token_policies=cloudflared token_ttl=1h </dev/null
 
 echo "Tamam"
