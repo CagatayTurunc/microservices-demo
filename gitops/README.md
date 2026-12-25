@@ -17,6 +17,7 @@
 | `apps/aws-load-balancer-controller.yaml` | Service'e göre AWS'de load balancer açar ve siler |
 | `apps/traefik.yaml`, `traefik/` | Dış trafiğin giriş kapısı, tek load balancer |
 | `apps/cloudflared.yaml`, `cloudflared/` | Cloudflare Tunnel'ın cluster içindeki ucu |
+| `apps/policies.yaml`, `policies/` | Cluster kuralları: tag'siz ya da herkese açık load balancer reddedilir |
 | `vault/setup.sh` | Vault'un ilk ayarları: giriş, izin, ilk değer |
 | `rancher/values.yaml` | Rancher'ın kurulum ayarları (Helm ile kurulur) |
 | `envs/lab/values.yaml` | Uygulamanın lab ayarları: ECR adresi, image tag'i, HPA |
@@ -180,6 +181,7 @@ En önce `root` silinir, yoksa silinen uygulamaları geri oluşturur. Operator'l
 kubectl delete application root -n argocd
 kubectl delete -f gitops/apps/online-boutique.yaml
 kubectl delete -f gitops/apps/cloudflared.yaml
+kubectl delete -f gitops/apps/policies.yaml
 kubectl delete -f gitops/apps/traefik.yaml
 kubectl delete -f gitops/apps/aws-load-balancer-controller.yaml
 kubectl delete -f gitops/apps/tracing.yaml -f gitops/apps/logging.yaml -f gitops/apps/kube-prometheus-stack.yaml

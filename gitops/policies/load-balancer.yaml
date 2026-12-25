@@ -1,0 +1,49 @@
+# Kural: load balancer sadece AWS Load Balancer Controller ile ve belli IP'lere açılabilir.
+# Neden: Kubernetes'in yerleşik controller'ı load balancer'ı kloia:lab=case tag'i olmadan açar.
+# Tag'siz load balancer bu hesapta silinemez, ücreti yazmaya devam eder.
+# Kuralı API sunucusu kendisi çalıştırır (CEL). Pod ya da webhook yok, node'lar kapalıyken de geçerli.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: case-lab-load-balancer
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["services"]
+  matchConditions:
+    # Silinen Service'e karışma: controller finalizer'ı kaldırabilsin
+    - name: load-balancer-service
+      expression: "object.spec.type == 'LoadBalancer' && !has(object.metadata.deletionTimestamp)"
+  variables:
+    - name: annotations
+      expression: "has(object.metadata.annotations) ? object.metadata.annotations : {}"
+    - name: ranges
+      expression: "has(object.spec.loadBalancerSourceRanges) ? object.spec.loadBalancerSourceRanges : []"
+  validations:
+    - expression: >-
+        'service.beta.kubernetes.io/aws-load-balancer-type' in variables.annotations &&
+        variables.annotations['service.beta.kubernetes.io/aws-load-balancer-type'] == 'external'
+      message: >-
+        Bu load balancer kloia:lab=case tag'i olmadan açılır ve silinemez. Service'e
+        service.beta.kubernetes.io/aws-load-balancer-type: external annotation'ı ekle.
+      reason: Forbidden
+    - expression: >-
+        'service.beta.kubernetes.io/aws-load-balancer-security-group-prefix-lists' in variables.annotations ||
+        (size(variables.ranges) > 0 && !variables.ranges.exists(r, r.endsWith('/0')))
+      message: >-
+        Bu load balancer herkese açık olur. İzinli IP listesi (aws-load-balancer-security-group-prefix-lists)
+        ya da /0 içermeyen loadBalancerSourceRanges ver.
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: case-lab-load-balancer
+spec:
+  policyName: case-lab-load-balancer
+  # Deny: uyarı verip geçirmez, reddeder
+  validationActions: ["Deny"]
